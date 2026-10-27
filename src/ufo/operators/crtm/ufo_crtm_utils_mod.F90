@@ -2128,12 +2128,14 @@ end function uv_to_wdir
      INTEGER :: k
 
      DO k=1,SIZE(layer_factors)
-        !correct for mixing ratio factor layer_factors
-        !being calculated from dry pressure, cotton eq. (2.4)
-        !p_dry=p_total/(1+1.61*mixing_ratio)
+        ! Aerosol mixing ratios are per unit dry-air mass. Under hydrostatic
+        ! balance dp/g is the TOTAL air mass, so the dry-air layer mass is
+        ! dp/[g*(1+qv)]. Absorber water vapour is g/kg of dry air.
+        ! Dividing by (1+qv/eps) would give the dry PARTIAL PRESSURE
+        ! thickness, which is not a mass.
         layer_factors(k)=1e-9_kind_real*(atm%Level_Pressure(k)-&
              &atm%Level_Pressure(k-1))*100.0_kind_real/grav/&
-             &(1.0_kind_real+rv_rd*atm%Absorber(k,1)*1e-3_kind_real)
+             &(1.0_kind_real+atm%Absorber(k,1)*1e-3_kind_real)
      END DO
 
    END SUBROUTINE calculate_aero_layer_factor_atm_profile
@@ -2146,12 +2148,14 @@ end function uv_to_wdir
 
      DO k=1,SIZE(layer_factors,1)
         DO m=1,SIZE(layer_factors,2)
-           !correct for mixing ratio factor layer_factors
-           !being calculated from dry pressure, cotton eq. (2.4)
-           !p_dry=p_total/(1+1.61*mixing_ratio)
+           ! Aerosol mixing ratios are per unit dry-air mass. Under hydrostatic
+           ! balance dp/g is the TOTAL air mass, so the dry-air layer mass is
+           ! dp/[g*(1+qv)]. Absorber water vapour is g/kg of dry air.
+           ! Dividing by (1+qv/eps) would give the dry PARTIAL PRESSURE
+           ! thickness, which is not a mass.
            layer_factors(k,m)=1e-9_kind_real*(atm(m)%Level_Pressure(k)-&
                 &atm(m)%Level_Pressure(k-1))*100.0_kind_real/grav/&
-                &(1.0_kind_real+rv_rd*atm(m)%Absorber(k,1)*1.e-3_kind_real)
+                &(1.0_kind_real+atm(m)%Absorber(k,1)*1.e-3_kind_real)
         END DO
      END DO
 
