@@ -56,8 +56,16 @@ integer(c_int64_t),        intent(in)    :: midPointJulday
 
 type(fckit_configuration) :: f_confOpts
 integer :: nvars_in
+character(len=:), allocatable :: quantity
 
 CHARACTER(len=MAXVARLEN), ALLOCATABLE :: var_aerosols(:)
+
+ if (f_confOper%has("aerosol quantity")) then
+   call f_confOper%get_or_die("aerosol quantity", quantity)
+   if (trim(quantity) /= "aod") call abor1_ftn( &
+     "ufo_aodcrtm_tlad_setup: TL/AD exists only for 'aerosol quantity: aod'; " // &
+     "aaod, ssa and alh are forward-only (monitoring)")
+ end if
 
  call f_confOper%get_or_die("obs options",f_confOpts)
 
