@@ -17,6 +17,8 @@ module ufo_aodcrtm_mod
  use ufo_crtm_utils_mod
  use crtm_module
  use obsspace_mod
+ use ODPS_CoordinateMapping, only: Geopotential_Height
+ use fckit_exception_module, only: fckit_exception
 
  implicit none
  private
@@ -27,6 +29,13 @@ module ufo_aodcrtm_mod
   character(len=MAXVARLEN), public, allocatable :: varin(:), varin_aero(:) ! variablesrequested from the model
   integer, allocatable                          :: channels(:)
   type(crtm_conf) :: conf
+  ! Column quantity: aod (default), aaod, ssa, alh. aaod/ssa/alh are forward-only.
+  character(len=MAXVARLEN) :: quantity = "aod"
+  character(len=MAXVARLEN) :: alh_def  = "fastmapol"   ! or "centroid"
+  real(kind_real) :: alh_sigma = 2.0_kind_real         ! km, FastMAPOL Gaussian width
+  real(kind_real) :: alh_min   = 0.1_kind_real         ! km
+  real(kind_real) :: alh_max   = 12.0_kind_real        ! km
+  real(kind_real) :: min_aod   = 1.0e-3_kind_real
  contains
    procedure :: setup  => ufo_aodcrtm_setup
    procedure :: delete => ufo_aodcrtm_delete
@@ -51,6 +60,8 @@ integer(c_int64_t),        intent(in)    :: midPointJulday
 integer :: nvars_in
 character(len=max_string) :: err_msg
 type(fckit_configuration) :: f_confOpts
+character(len=:), allocatable :: str
+real(c_double) :: rval
 
 CHARACTER(len=MAXVARLEN), ALLOCATABLE :: var_aerosols(:)
 
@@ -66,12 +77,62 @@ CHARACTER(len=MAXVARLEN), ALLOCATABLE :: var_aerosols(:)
    call abor1_ftn(err_msg)
  end if
 
+ if (f_confOper%has("aerosol quantity")) then
+   call f_confOper%get_or_die("aerosol quantity", str);  self%quantity = str
+ end if
+ if (f_confOper%has("alh definition")) then
+   call f_confOper%get_or_die("alh definition", str);    self%alh_def = str
+ end if
+ if (f_confOper%has("alh gaussian sigma km")) then
+   call f_confOper%get_or_die("alh gaussian sigma km", rval); self%alh_sigma = rval
+ end if
+ if (f_confOper%has("alh minimum km")) then
+   call f_confOper%get_or_die("alh minimum km", rval);   self%alh_min = rval
+ end if
+ if (f_confOper%has("alh maximum km")) then
+   call f_confOper%get_or_die("alh maximum km", rval);   self%alh_max = rval
+ end if
+ if (f_confOper%has("minimum column aod")) then
+   call f_confOper%get_or_die("minimum column aod", rval); self%min_aod = rval
+ end if
+ ! Option validation (catchable exceptions, so invalid configurations fail at setup)
+ select case (trim(self%quantity))
+ case ("aod", "alh")
+ case ("aaod", "ssa")
+#ifndef CRTM_AOD_SCATTERING_OD
+   call fckit_exception%throw("ufo_aodcrtm_setup: aerosol quantity "//trim(self%quantity)// &
+     " needs a CRTM whose CRTM_AOD returns the layer scattering optical depth "// &
+     "(capability CRTM_AOD_SCATTERING_OD); this CRTM does not provide it")
+#endif
+ case default
+   call fckit_exception%throw("ufo_aodcrtm_setup: unknown aerosol quantity "//trim(self%quantity))
+ end select
+ if (trim(self%alh_def) /= "fastmapol" .and. trim(self%alh_def) /= "centroid") &
+   call fckit_exception%throw("ufo_aodcrtm_setup: alh definition must be fastmapol or centroid")
+ if (.not. (self%min_aod > 0.0_kind_real)) &
+   call fckit_exception%throw("ufo_aodcrtm_setup: minimum column aod must be > 0")
+ if (.not. (self%alh_sigma > 0.0_kind_real)) &
+   call fckit_exception%throw("ufo_aodcrtm_setup: alh gaussian sigma km must be > 0")
+ if (.not. (self%alh_min >= 0.0_kind_real .and. self%alh_max > self%alh_min)) &
+   call fckit_exception%throw("ufo_aodcrtm_setup: need 0 <= alh minimum km < alh maximum km")
+
  CALL assign_aerosol_names(self%conf%aerosol_option, var_aerosols)
 
  nvars_in = SIZE(varin_default)+SIZE(var_aerosols)
+ if (self%conf%aero_model_geometry) then
+   nvars_in = nvars_in + 2                                   ! dry_air_density, zgrid levels
+ else if (trim(self%quantity) == "alh") then
+   nvars_in = nvars_in + 1                                   ! surface height
+ end if
  allocate(self%varin(nvars_in))
  self%varin(1:size(varin_default)) = varin_default
- self%varin(SIZE(varin_default)+1:) = var_aerosols
+ self%varin(SIZE(varin_default)+1:SIZE(varin_default)+SIZE(var_aerosols)) = var_aerosols
+ if (self%conf%aero_model_geometry) then
+   self%varin(nvars_in-1) = var_rhod
+   self%varin(nvars_in)   = var_zi
+ else if (trim(self%quantity) == "alh") then
+   self%varin(nvars_in) = var_sfc_z
+ end if
 
  allocate(self%varin_aero(SIZE(var_aerosols)))
  self%varin_aero(:) = var_aerosols(:)
@@ -112,8 +173,11 @@ character(len=MAXVARLEN) :: def_aero_mod
 character(255) :: message, version
 integer        :: err_stat, alloc_stat
 integer        :: l, m, n, i
-type(ufo_geoval), pointer :: temp
+type(ufo_geoval), pointer :: temp, sfc_z, zi, rhod
+logical :: skip_prof
 real(c_double) :: missing
+real(kind_real) :: tau_col, sca_col, zbar
+real(kind_real), allocatable :: zlay(:)
 
 integer :: n_Profiles
 integer :: n_Layers
@@ -335,11 +399,63 @@ type(CRTM_RTSolution_type), allocatable :: rts_K(:,:)
    missing = missing_value(missing)
    hofx = missing
 
+   if (self%conf%aero_model_geometry) then
+     call ufo_geovals_get_var(geovals, var_zi, zi)
+     call ufo_geovals_get_var(geovals, var_rhod, rhod)
+   end if
+   if (trim(self%quantity) == "alh") then
+     if (.not. self%conf%aero_model_geometry) call ufo_geovals_get_var(geovals, var_sfc_z, sfc_z)
+     allocate(zlay(n_Layers))
+   end if
+
    do m = 1, n_profiles
-       do l = 1, size(self%channels)
-         hofx(l,m) = sum(rts(self%channels(l),m)%Layer_Optical_Depth)
-      end do
+     ! A missing geometry input leaves this profile's H(x) missing
+     skip_prof = .false.
+     if (self%conf%aero_model_geometry) then
+       skip_prof = any(zi%vals(1:n_Layers+1,m) == missing) .or. any(rhod%vals(1:n_Layers,m) == missing)
+     else if (trim(self%quantity) == "alh") then
+       skip_prof = (sfc_z%vals(1,m) == missing)
+     end if
+     if (skip_prof) cycle
+     if (trim(self%quantity) == "alh" .and. self%conf%aero_model_geometry) then
+       ! Model (MPAS zgrid) level heights, top-to-bottom; layer mid-heights above the surface (km)
+       zlay(:) = (0.5_kind_real*(zi%vals(1:n_Layers,m) + zi%vals(2:n_Layers+1,m)) &
+                  - zi%vals(n_Layers+1,m)) / 1000.0_kind_real
+     else if (trim(self%quantity) == "alh") then
+       ! Level heights (km) from the hydrostatic equation, as in ObsExtCoeffProfCRTM.
+       ! CRTM levels run top (0) to surface (n_Layers); H2O is absorber 1 (checked in setup).
+       call Geopotential_Height(atm(m)%Level_Pressure, atm(m)%Temperature, &
+                                atm(m)%Absorber(:,1), sfc_z%vals(1,m)/1000.0_kind_real, atm(m)%Height)
+       ! Layer mid-heights above the surface (km)
+       zlay(:) = 0.5_kind_real*(atm(m)%Height(0:n_Layers-1) + atm(m)%Height(1:n_Layers)) &
+                 - atm(m)%Height(n_Layers)
+     end if
+     do l = 1, size(self%channels)
+       associate (tau => rts(self%channels(l),m)%Layer_Optical_Depth, &
+                  sca => rts(self%channels(l),m)%Single_Scatter_Albedo)
+       tau_col = sum(tau)
+       select case (trim(self%quantity))
+       case ("aod")
+         hofx(l,m) = tau_col
+       case ("aaod")
+         ! sca holds the layer scattering optical depth (see CRTM_AOD)
+         hofx(l,m) = max(tau_col - sum(sca), 0.0_kind_real)
+       case ("ssa")
+         if (tau_col >= self%min_aod) hofx(l,m) = min(sum(sca)/tau_col, 1.0_kind_real)
+       case ("alh")
+         if (tau_col >= self%min_aod) then
+           zbar = sum(zlay(:)*tau(1:n_Layers)) / tau_col
+           if (trim(self%alh_def) == "centroid") then
+             hofx(l,m) = zbar
+           else
+             hofx(l,m) = alh_fastmapol(zbar, self%alh_sigma, self%alh_min, self%alh_max)
+           end if
+         end if
+       end select
+       end associate
+     end do
    end do
+   if (allocated(zlay)) deallocate(zlay)
 
    ! Deallocate the structures
    ! -------------------------
@@ -368,6 +484,46 @@ end do Sensor_Loop
  end if
 
 end subroutine ufo_aodcrtm_simobs
+
+! ------------------------------------------------------------------------------
+!> Centre height z_c of the FastMAPOL profile n(z) ~ exp(-(z-z_c)^2/(2 s^2)), z >= 0,
+!! whose first moment equals zbar.  For a Gaussian truncated at the surface,
+!!   E[z] = g(z_c) = z_c + s*phi(a)/Phi(a),   a = z_c/s,
+!! which increases monotonically in z_c; invert by bisection and clip to [zmin, zmax].
+!! Note g(z_c) > z_c: a near-surface layer (z_c = 0.1 km, s = 2 km) has E[z] ~ 1.63 km.
+function alh_fastmapol(zbar, s, zmin, zmax) result(zc)
+implicit none
+real(kind_real), intent(in) :: zbar, s, zmin, zmax
+real(kind_real) :: zc, lo, hi, mid
+integer :: it
+ lo = zmin; hi = zmax
+ if (zbar <= trunc_gauss_mean(lo, s)) then
+   zc = lo; return
+ end if
+ if (zbar >= trunc_gauss_mean(hi, s)) then
+   zc = hi; return
+ end if
+ do it = 1, 60
+   mid = 0.5_kind_real*(lo + hi)
+   if (trunc_gauss_mean(mid, s) < zbar) then
+     lo = mid
+   else
+     hi = mid
+   end if
+ end do
+ zc = 0.5_kind_real*(lo + hi)
+end function alh_fastmapol
+
+function trunc_gauss_mean(zc, s) result(m)
+implicit none
+real(kind_real), intent(in) :: zc, s
+real(kind_real) :: m, a, phi, cdf
+real(kind_real), parameter :: rsqrt2pi = 0.398942280401432678_kind_real
+ a   = zc/s
+ phi = rsqrt2pi*exp(-0.5_kind_real*a*a)
+ cdf = 0.5_kind_real*erfc(-a/sqrt(2.0_kind_real))
+ m   = zc + s*phi/cdf
+end function trunc_gauss_mean
 
 ! ------------------------------------------------------------------------------
 

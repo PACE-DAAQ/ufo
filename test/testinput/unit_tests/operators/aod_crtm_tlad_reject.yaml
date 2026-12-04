@@ -1,0 +1,80 @@
+time window:
+  begin: '2018-04-14T21:00:00Z'
+  end: '2018-04-15T03:00:00Z'
+  bound to include: begin
+observations:
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: aaod
+  obs space:
+    name: Aod_tlad_aaod
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  expect constructor to throw exception with message: TL/AD exists only
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: ssa
+  obs space:
+    name: Aod_tlad_ssa
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  expect constructor to throw exception with message: TL/AD exists only
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: alh
+  obs space:
+    name: Aod_tlad_alh
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  expect constructor to throw exception with message: TL/AD exists only

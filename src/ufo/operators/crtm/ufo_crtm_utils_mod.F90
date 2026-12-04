@@ -39,6 +39,8 @@ PUBLIC Load_Aerosol_Data
 public assign_aerosol_names
 public define_aerosol_model
 public calculate_aero_layer_factor
+public calculate_aero_layer_factor_rho
+public var_rhod
 PUBLIC :: qsmith
 PUBLIC :: upper2lower
 
@@ -60,6 +62,8 @@ REAL(kind_real), PARAMETER :: &
      &ozone_default_value=1.e-3_kind_real ! in ppmv in crtm
 
 integer, parameter, public :: max_string=800
+!> Dry-air density GeoVaL (MPAS rho), used when aero_model_geometry is true
+character(len=MAXVARLEN), parameter :: var_rhod = "dry_air_density"
 real(kind_real), parameter  :: threshold_reflectivity = 100.0
 
 !Type for general config
@@ -107,6 +111,9 @@ type crtm_conf
  logical :: read_Cmatrix = .false.
  character(len=max_string) :: Cmatrix_path
  integer :: n_profilelevels = 1
+ !> Aerosol layer mass from the model's rho_d*dz (GeoVaLs dry_air_density and
+ !! geopotential_height_levels = MPAS zgrid) instead of dp/[g(1+qv)]; AOD operators only
+ logical :: aero_model_geometry = .false.
 end type crtm_conf
 
 
@@ -464,6 +471,9 @@ character(max_string) :: cloud_reff_method
     conf%aerosol_option = ""
  END IF
  call f_confOpts%get_or_die("model units coeff", conf%unit_coef)
+ if (f_confOper%has("use model density and height")) then
+    call f_confOper%get_or_die("use model density and height", conf%aero_model_geometry)
+ end if
 
  ! Surface variables
  !----------
@@ -1746,6 +1756,7 @@ end function uv_to_wdir
          &0.55_kind_real,1.4_kind_real,2.4_kind_real,4.5_kind_real,8.0_kind_real]
     REAL(kind_real), DIMENSION(n_layers) :: layer_factors
     REAL(kind_real), DIMENSION(n_layers, n_profiles) :: rh
+    REAL(kind_real), ALLOCATABLE :: layer_factors_rho(:,:)
 
     CHARACTER(*), PARAMETER :: routine_name = "Load_Aerosol_Data"
     CHARACTER(*), INTENT(in) :: aerosol_model
@@ -1762,9 +1773,18 @@ end function uv_to_wdir
 
     n_aerosols=SIZE(var_aerosols)
 
+    IF (conf%aero_model_geometry) THEN
+       ALLOCATE(layer_factors_rho(n_layers, n_profiles))
+       CALL calculate_aero_layer_factor_rho(geovals, n_layers, n_profiles, layer_factors_rho)
+    END IF
+
     DO m=1,n_profiles
 
-       CALL calculate_aero_layer_factor(atm(m), layer_factors)
+       IF (conf%aero_model_geometry) THEN
+          layer_factors(:) = layer_factors_rho(:,m)
+       ELSE
+          CALL calculate_aero_layer_factor(atm(m), layer_factors)
+       END IF
 
        DO i=1,n_aerosols
 
@@ -2118,7 +2138,38 @@ end function uv_to_wdir
        END DO
      END DO
 
+   IF (ALLOCATED(layer_factors_rho)) DEALLOCATE(layer_factors_rho)
+
    END SUBROUTINE load_aerosol_data
+
+   !> Aerosol layer factor from the model's dry-air mass, rho_d*dz [kg m-2] x 1e-9,
+   !! the same units as calculate_aero_layer_factor. GeoVaLs are top-to-bottom like
+   !! air_pressure_levels: layer k lies between levels k (top) and k+1 (bottom).
+   SUBROUTINE calculate_aero_layer_factor_rho(geovals, n_layers, n_profiles, layer_factors)
+     USE missing_values_mod, ONLY: missing_value
+     TYPE(ufo_geovals), INTENT(in) :: geovals
+     INTEGER, INTENT(in) :: n_layers, n_profiles
+     REAL(kind_real), INTENT(out) :: layer_factors(n_layers, n_profiles)
+     TYPE(ufo_geoval), POINTER :: rho, zi
+     INTEGER :: m
+     REAL(kind_real) :: missing
+     missing = missing_value(missing)
+     CALL ufo_geovals_get_var(geovals, var_rhod, rho)
+     CALL ufo_geovals_get_var(geovals, var_zi, zi)
+     IF (rho%nval /= n_layers .OR. zi%nval /= n_layers+1) CALL fckit_exception%throw( &
+        "calculate_aero_layer_factor_rho: dry_air_density / geopotential_height_levels size mismatch")
+     DO m=1,n_profiles
+        ! Profiles with missing geometry get zero aerosol mass; AodCRTM returns missing H(x) for them
+        IF (ANY(zi%vals(1:n_layers+1,m) == missing) .OR. ANY(rho%vals(1:n_layers,m) == missing)) THEN
+           layer_factors(:,m) = 0.0_kind_real
+           CYCLE
+        END IF
+        IF (zi%vals(1,m) <= zi%vals(n_layers+1,m)) CALL fckit_exception%throw( &
+           "calculate_aero_layer_factor_rho: geopotential_height_levels not top-to-bottom")
+        layer_factors(:,m) = 1e-9_kind_real*rho%vals(1:n_layers,m)* &
+                             (zi%vals(1:n_layers,m) - zi%vals(2:n_layers+1,m))
+     END DO
+   END SUBROUTINE calculate_aero_layer_factor_rho
 
    SUBROUTINE calculate_aero_layer_factor_atm_profile(atm, layer_factors)
 

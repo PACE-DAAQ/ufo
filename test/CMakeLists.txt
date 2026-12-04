@@ -157,12 +157,14 @@ list( APPEND ufo_test_input
   testinput/ufo_geovals_get_nonexistent_var.yaml
   testinput/variables.yaml
   testinput/unit_tests/obslocalization/obs_localization.yaml
+  testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
 )
 
 
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/testinput)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/testinput/unit_tests)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/testinput/unit_tests/obslocalization)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/testinput/unit_tests/operators)
 CREATE_SYMLINK( ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR} ${ufo_test_input} )
 
 # Create Data directory for test output files

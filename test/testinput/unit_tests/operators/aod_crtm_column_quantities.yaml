@@ -1,0 +1,409 @@
+time window:
+  begin: '2018-04-14T21:00:00Z'
+  end: '2018-04-15T03:00:00Z'
+  bound to include: begin
+observations:
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+  obs space:
+    name: Aod_aod
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+    obsdataout:
+      engine:
+        type: H5File
+        obsfile: testoutput/unit_tests/aod_crtm_cq_aod.nc4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  rms ref: 0.02315193974650356
+  tolerance: 1.0e-05
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    use model density and height: true
+  obs space:
+    name: Aod_aod_model
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+    obsdataout:
+      engine:
+        type: H5File
+        obsfile: testoutput/unit_tests/aod_crtm_cq_aod_model.nc4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  rms ref: 0.02301463199962264
+  tolerance: 1.0e-05
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: aaod
+  obs space:
+    name: Aod_aaod
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+    obsdataout:
+      engine:
+        type: H5File
+        obsfile: testoutput/unit_tests/aod_crtm_cq_aaod.nc4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  rms ref: 0.001006865546116265
+  tolerance: 1.0e-05
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: ssa
+  obs space:
+    name: Aod_ssa
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+    obsdataout:
+      engine:
+        type: H5File
+        obsfile: testoutput/unit_tests/aod_crtm_cq_ssa.nc4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  rms ref: 0.9752117734373594
+  tolerance: 1.0e-05
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: alh
+  obs space:
+    name: Aod_alh_fastmapol
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+    obsdataout:
+      engine:
+        type: H5File
+        obsfile: testoutput/unit_tests/aod_crtm_cq_alh_fastmapol.nc4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  rms ref: 3.2015832836920843
+  tolerance: 1.0e-05
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: alh
+    alh definition: centroid
+  obs space:
+    name: Aod_alh_centroid
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+    obsdataout:
+      engine:
+        type: H5File
+        obsfile: testoutput/unit_tests/aod_crtm_cq_alh_centroid.nc4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  rms ref: 3.4923433795385668
+  tolerance: 1.0e-05
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: alh
+    use model density and height: true
+  obs space:
+    name: Aod_alh_model
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+    obsdataout:
+      engine:
+        type: H5File
+        obsfile: testoutput/unit_tests/aod_crtm_cq_alh_model.nc4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  rms ref: 3.2014194566568146
+  tolerance: 1.0e-05
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: alh
+    alh minimum km: 3.0
+    alh maximum km: 3.5
+  obs space:
+    name: Aod_alh_clip
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+    obsdataout:
+      engine:
+        type: H5File
+        obsfile: testoutput/unit_tests/aod_crtm_cq_alh_clip.nc4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  rms ref: 3.1755331199583083
+  tolerance: 1.0e-05
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: ssa
+    minimum column aod: 1000.0
+  obs space:
+    name: Aod_ssa_lowaod
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+    obsdataout:
+      engine:
+        type: H5File
+        obsfile: testoutput/unit_tests/aod_crtm_cq_ssa_lowaod.nc4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  rms ref: 0.0
+  tolerance: 1.0e-05
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: xyz
+  obs space:
+    name: Aod_bad_quantity
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  expect constructor to throw exception with message: unknown aerosol quantity
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: alh
+    alh definition: mean
+  obs space:
+    name: Aod_bad_def
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  expect constructor to throw exception with message: alh definition must be
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: alh
+    alh gaussian sigma km: 0.0
+  obs space:
+    name: Aod_bad_sigma
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  expect constructor to throw exception with message: sigma km must be > 0
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: ssa
+    minimum column aod: 0.0
+  obs space:
+    name: Aod_bad_minaod
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  expect constructor to throw exception with message: minimum column aod must be > 0
+- obs operator:
+    name: AodCRTM
+    Absorbers:
+    - H2O
+    - O3
+    obs options:
+      Sensor_ID: v.viirs-m_npp
+      EndianType: little_endian
+      CoefficientPath: Data/
+      AerosolCoeff_File: AerosolCoeff.GOCART-GEOS5.nc4
+      AerosolCoeff_Format: netCDF
+      AerosolOption: aerosols_gocart_ufs
+    aerosol quantity: alh
+    alh minimum km: 4.0
+    alh maximum km: 4.0
+  obs space:
+    name: Aod_bad_bounds
+    obsdatain:
+      engine:
+        type: H5File
+        obsfile: Data/ufo/testinput_tier_1/aod_obs_2018041500_m.nc4
+    simulated variables:
+    - aerosolOpticalDepth
+    channels: 4
+  geovals:
+    filename: testinput/unit_tests/operators/aod_crtm_mpasgeom_geoval_2018041500_m.nc4
+  expect constructor to throw exception with message: alh minimum km < alh maximum km
