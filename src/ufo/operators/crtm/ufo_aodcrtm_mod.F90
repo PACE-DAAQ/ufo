@@ -105,11 +105,20 @@ CHARACTER(len=MAXVARLEN), ALLOCATABLE :: var_aerosols(:)
  CALL assign_aerosol_names(self%conf%aerosol_option, var_aerosols)
 
  nvars_in = SIZE(varin_default)+SIZE(var_aerosols)
- if (trim(self%quantity) == "alh") nvars_in = nvars_in + 1
+ if (self%conf%aero_model_geometry) then
+   nvars_in = nvars_in + 2                                   ! dry_air_density, zgrid levels
+ else if (trim(self%quantity) == "alh") then
+   nvars_in = nvars_in + 1                                   ! surface height
+ end if
  allocate(self%varin(nvars_in))
  self%varin(1:size(varin_default)) = varin_default
  self%varin(SIZE(varin_default)+1:SIZE(varin_default)+SIZE(var_aerosols)) = var_aerosols
- if (trim(self%quantity) == "alh") self%varin(nvars_in) = var_sfc_z
+ if (self%conf%aero_model_geometry) then
+   self%varin(nvars_in-1) = var_rhod
+   self%varin(nvars_in)   = var_zi
+ else if (trim(self%quantity) == "alh") then
+   self%varin(nvars_in) = var_sfc_z
+ end if
 
  allocate(self%varin_aero(SIZE(var_aerosols)))
  self%varin_aero(:) = var_aerosols(:)
@@ -150,7 +159,7 @@ character(len=MAXVARLEN) :: def_aero_mod
 character(255) :: message, version
 integer        :: err_stat, alloc_stat
 integer        :: l, m, n, i
-type(ufo_geoval), pointer :: temp, sfc_z
+type(ufo_geoval), pointer :: temp, sfc_z, zi
 real(c_double) :: missing
 real(kind_real) :: tau_col, sca_col, zbar
 real(kind_real), allocatable :: zlay(:)
@@ -376,12 +385,20 @@ type(CRTM_RTSolution_type), allocatable :: rts_K(:,:)
    hofx = missing
 
    if (trim(self%quantity) == "alh") then
-     call ufo_geovals_get_var(geovals, var_sfc_z, sfc_z)
+     if (self%conf%aero_model_geometry) then
+       call ufo_geovals_get_var(geovals, var_zi, zi)
+     else
+       call ufo_geovals_get_var(geovals, var_sfc_z, sfc_z)
+     end if
      allocate(zlay(n_Layers))
    end if
 
    do m = 1, n_profiles
-     if (trim(self%quantity) == "alh") then
+     if (trim(self%quantity) == "alh" .and. self%conf%aero_model_geometry) then
+       ! Model (MPAS zgrid) level heights, top-to-bottom; layer mid-heights above the surface (km)
+       zlay(:) = (0.5_kind_real*(zi%vals(1:n_Layers,m) + zi%vals(2:n_Layers+1,m)) &
+                  - zi%vals(n_Layers+1,m)) / 1000.0_kind_real
+     else if (trim(self%quantity) == "alh") then
        ! Level heights (km) from the hydrostatic equation, as in ObsExtCoeffProfCRTM.
        ! CRTM levels run top (0) to surface (n_Layers); H2O is absorber 1 (checked in setup).
        call Geopotential_Height(atm(m)%Level_Pressure, atm(m)%Temperature, &

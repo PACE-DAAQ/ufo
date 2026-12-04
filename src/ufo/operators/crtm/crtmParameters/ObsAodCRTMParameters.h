@@ -40,6 +40,11 @@ namespace ufo
     /// Bounds (km) applied to z_c (FastMAPOL retrieval bounds)
     oops::Parameter<double> alhMin{"alh minimum km", 0.1, this};
     oops::Parameter<double> alhMax{"alh maximum km", 12.0, this};
+    /// Aerosol layer mass from the model's rho_d*dz (GeoVaLs dry_air_density and
+    /// geopotential_height_levels = MPAS zgrid) instead of dp/[g(1+qv)], and ALH layer
+    /// heights from zgrid instead of the hydrostatic integration. Applies to AodCRTM and
+    /// its TL/AD. Default false = previous behaviour, bit for bit.
+    oops::Parameter<bool> useModelDensityHeight{"use model density and height", false, this};
     /// Column AOD below which SSA and ALH are set missing
     oops::Parameter<double> minColumnAod{"minimum column aod", 1.0e-3, this};
   };  // end class ObsAodCRTMParameters

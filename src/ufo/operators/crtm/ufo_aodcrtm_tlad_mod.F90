@@ -244,7 +244,11 @@ type(CRTM_RTSolution_type), allocatable :: rts_K(:,:)
    ! -----------------------------------
    call CRTM_Atmosphere_Zero( self%atm_K )
 
-   CALL calculate_aero_layer_factor(atm,self%scaling_factor)
+   IF (self%conf%aero_model_geometry) THEN
+     CALL calculate_aero_layer_factor_rho(geovals, self%n_layers, self%n_profiles, self%scaling_factor)
+   ELSE
+     CALL calculate_aero_layer_factor(atm,self%scaling_factor)
+   END IF
 
    ! Inintialize the K-matrix INPUT so that the results are daero/dx
    ! -------------------------------------------------------------
