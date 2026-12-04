@@ -18,6 +18,7 @@ module ufo_aodcrtm_mod
  use crtm_module
  use obsspace_mod
  use ODPS_CoordinateMapping, only: Geopotential_Height
+ use fckit_exception_module, only: fckit_exception
 
  implicit none
  private
@@ -94,13 +95,26 @@ CHARACTER(len=MAXVARLEN), ALLOCATABLE :: var_aerosols(:)
  if (f_confOper%has("minimum column aod")) then
    call f_confOper%get_or_die("minimum column aod", rval); self%min_aod = rval
  end if
+ ! Option validation (catchable exceptions, so invalid configurations fail at setup)
  select case (trim(self%quantity))
- case ("aod", "aaod", "ssa", "alh")
+ case ("aod", "alh")
+ case ("aaod", "ssa")
+#ifndef CRTM_AOD_SCATTERING_OD
+   call fckit_exception%throw("ufo_aodcrtm_setup: aerosol quantity "//trim(self%quantity)// &
+     " needs a CRTM whose CRTM_AOD returns the layer scattering optical depth "// &
+     "(capability CRTM_AOD_SCATTERING_OD); this CRTM does not provide it")
+#endif
  case default
-   call abor1_ftn("ufo_aodcrtm_setup: unknown aerosol quantity "//trim(self%quantity))
+   call fckit_exception%throw("ufo_aodcrtm_setup: unknown aerosol quantity "//trim(self%quantity))
  end select
  if (trim(self%alh_def) /= "fastmapol" .and. trim(self%alh_def) /= "centroid") &
-   call abor1_ftn("ufo_aodcrtm_setup: alh definition must be fastmapol or centroid")
+   call fckit_exception%throw("ufo_aodcrtm_setup: alh definition must be fastmapol or centroid")
+ if (.not. (self%min_aod > 0.0_kind_real)) &
+   call fckit_exception%throw("ufo_aodcrtm_setup: minimum column aod must be > 0")
+ if (.not. (self%alh_sigma > 0.0_kind_real)) &
+   call fckit_exception%throw("ufo_aodcrtm_setup: alh gaussian sigma km must be > 0")
+ if (.not. (self%alh_min >= 0.0_kind_real .and. self%alh_max > self%alh_min)) &
+   call fckit_exception%throw("ufo_aodcrtm_setup: need 0 <= alh minimum km < alh maximum km")
 
  CALL assign_aerosol_names(self%conf%aerosol_option, var_aerosols)
 
@@ -159,7 +173,8 @@ character(len=MAXVARLEN) :: def_aero_mod
 character(255) :: message, version
 integer        :: err_stat, alloc_stat
 integer        :: l, m, n, i
-type(ufo_geoval), pointer :: temp, sfc_z, zi
+type(ufo_geoval), pointer :: temp, sfc_z, zi, rhod
+logical :: skip_prof
 real(c_double) :: missing
 real(kind_real) :: tau_col, sca_col, zbar
 real(kind_real), allocatable :: zlay(:)
@@ -384,16 +399,24 @@ type(CRTM_RTSolution_type), allocatable :: rts_K(:,:)
    missing = missing_value(missing)
    hofx = missing
 
+   if (self%conf%aero_model_geometry) then
+     call ufo_geovals_get_var(geovals, var_zi, zi)
+     call ufo_geovals_get_var(geovals, var_rhod, rhod)
+   end if
    if (trim(self%quantity) == "alh") then
-     if (self%conf%aero_model_geometry) then
-       call ufo_geovals_get_var(geovals, var_zi, zi)
-     else
-       call ufo_geovals_get_var(geovals, var_sfc_z, sfc_z)
-     end if
+     if (.not. self%conf%aero_model_geometry) call ufo_geovals_get_var(geovals, var_sfc_z, sfc_z)
      allocate(zlay(n_Layers))
    end if
 
    do m = 1, n_profiles
+     ! A missing geometry input leaves this profile's H(x) missing
+     skip_prof = .false.
+     if (self%conf%aero_model_geometry) then
+       skip_prof = any(zi%vals(1:n_Layers+1,m) == missing) .or. any(rhod%vals(1:n_Layers,m) == missing)
+     else if (trim(self%quantity) == "alh") then
+       skip_prof = (sfc_z%vals(1,m) == missing)
+     end if
+     if (skip_prof) cycle
      if (trim(self%quantity) == "alh" .and. self%conf%aero_model_geometry) then
        ! Model (MPAS zgrid) level heights, top-to-bottom; layer mid-heights above the surface (km)
        zlay(:) = (0.5_kind_real*(zi%vals(1:n_Layers,m) + zi%vals(2:n_Layers+1,m)) &

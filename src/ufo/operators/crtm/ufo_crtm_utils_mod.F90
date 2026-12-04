@@ -2146,17 +2146,25 @@ end function uv_to_wdir
    !! the same units as calculate_aero_layer_factor. GeoVaLs are top-to-bottom like
    !! air_pressure_levels: layer k lies between levels k (top) and k+1 (bottom).
    SUBROUTINE calculate_aero_layer_factor_rho(geovals, n_layers, n_profiles, layer_factors)
+     USE missing_values_mod, ONLY: missing_value
      TYPE(ufo_geovals), INTENT(in) :: geovals
      INTEGER, INTENT(in) :: n_layers, n_profiles
      REAL(kind_real), INTENT(out) :: layer_factors(n_layers, n_profiles)
      TYPE(ufo_geoval), POINTER :: rho, zi
      INTEGER :: m
+     REAL(kind_real) :: missing
+     missing = missing_value(missing)
      CALL ufo_geovals_get_var(geovals, var_rhod, rho)
      CALL ufo_geovals_get_var(geovals, var_zi, zi)
-     IF (rho%nval /= n_layers .OR. zi%nval /= n_layers+1) CALL abor1_ftn( &
+     IF (rho%nval /= n_layers .OR. zi%nval /= n_layers+1) CALL fckit_exception%throw( &
         "calculate_aero_layer_factor_rho: dry_air_density / geopotential_height_levels size mismatch")
      DO m=1,n_profiles
-        IF (zi%vals(1,m) <= zi%vals(n_layers+1,m)) CALL abor1_ftn( &
+        ! Profiles with missing geometry get zero aerosol mass; AodCRTM returns missing H(x) for them
+        IF (ANY(zi%vals(1:n_layers+1,m) == missing) .OR. ANY(rho%vals(1:n_layers,m) == missing)) THEN
+           layer_factors(:,m) = 0.0_kind_real
+           CYCLE
+        END IF
+        IF (zi%vals(1,m) <= zi%vals(n_layers+1,m)) CALL fckit_exception%throw( &
            "calculate_aero_layer_factor_rho: geopotential_height_levels not top-to-bottom")
         layer_factors(:,m) = 1e-9_kind_real*rho%vals(1:n_layers,m)* &
                              (zi%vals(1:n_layers,m) - zi%vals(2:n_layers+1,m))

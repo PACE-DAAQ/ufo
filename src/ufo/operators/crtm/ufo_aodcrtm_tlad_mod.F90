@@ -8,6 +8,7 @@
 module ufo_aodcrtm_tlad_mod
 
  use fckit_configuration_module, only: fckit_configuration
+ use fckit_exception_module, only: fckit_exception
  use, intrinsic :: iso_c_binding
  use kinds
  use missing_values_mod
@@ -62,7 +63,7 @@ CHARACTER(len=MAXVARLEN), ALLOCATABLE :: var_aerosols(:)
 
  if (f_confOper%has("aerosol quantity")) then
    call f_confOper%get_or_die("aerosol quantity", quantity)
-   if (trim(quantity) /= "aod") call abor1_ftn( &
+   if (trim(quantity) /= "aod") call fckit_exception%throw( &
      "ufo_aodcrtm_tlad_setup: TL/AD exists only for 'aerosol quantity: aod'; " // &
      "aaod, ssa and alh are forward-only (monitoring)")
  end if
